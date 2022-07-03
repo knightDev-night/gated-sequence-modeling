@@ -11,8 +11,15 @@ from scipy.fftpack import next_fast_len
 def exists(val):
     return val is not None
 
+def append_dims(x, num_dims):
+    if num_dims <= 0:
+        return x
+    return x.view(*x.shape, *((1,) * num_dims))
+
 def conv1d_fft(x, weights, dim = -2, weight_dim = -1):
     # O(N log(N)) 1d convolution using some fourier trick
+
+    assert weight_dim >= dim
 
     N = x.shape[dim]
     M = weights.shape[weight_dim]
@@ -22,7 +29,7 @@ def conv1d_fft(x, weights, dim = -2, weight_dim = -1):
     f_x = torch.fft.rfft(x, n = fast_len, dim = dim)
     f_weight = torch.fft.rfft(weights, n = fast_len, dim = weight_dim)
 
-    f_v_weight = f_x * rearrange(f_weight.conj(), '... -> ... 1')
+    f_v_weight = f_x * append_dims(f_weight.conj(), weight_dim - dim)
     out = torch.fft.irfft(f_v_weight, fast_len, dim = dim)
     out = out.roll(-1, dims = (dim,))
 
@@ -56,6 +63,7 @@ class EfficientDsConv(nn.Module):
         """
         einstein notation:
         b - batch
+        h - heads (or groups)
         l - sequence length
         d - dimension
         """
